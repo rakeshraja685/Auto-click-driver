@@ -3,6 +3,7 @@ import 'package:autoclicker_driver/screens/loading_screen.dart';
 import 'package:autoclicker_driver/screens/home_screen.dart';
 import 'package:autoclicker_driver/theme/theme_controller.dart';
 import 'package:autoclicker_driver/theme/app_theme.dart';
+import 'package:autoclicker_driver/services/native_bridge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.autoclicker.driver/service');
+  const events = MethodChannel('com.autoclicker.driver/events');
   var accessibility = false;
   var overlay = false;
   var fail = false;
@@ -23,8 +25,13 @@ void main() {
     calls.clear();
     SharedPreferences.setMockInitialValues({'app_language': 'en'});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(events, (_) async => null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
+      if (call.method == 'getConfig') {
+        return AppConfig.defaults.toMap();
+      }
       if (call.method == 'checkPermissions') {
         if (fail) throw PlatformException(code: 'unavailable');
         return {

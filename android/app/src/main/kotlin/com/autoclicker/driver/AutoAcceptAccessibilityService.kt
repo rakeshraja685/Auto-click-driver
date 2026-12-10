@@ -132,24 +132,27 @@ class AutoAcceptAccessibilityService : AccessibilityService() {
             nodes.add(root)
             val pkg = root.packageName?.toString() ?: return
             if (pkg !in AutoAcceptConfig.allowedPackages || pkg == packageName || pkg == "com.android.systemui") return
-            fun collect(node: AccessibilityNodeInfo, depth: Int) {
-                if (depth >= 24 || nodes.size >= 600) return
-                for (i in 0 until node.childCount) {
-                    val child = node.getChild(i) ?: continue
-                    nodes.add(child); parents[child] = node
-                    collect(child, depth + 1)
-                }
+            val scanned = BoundedTreeScan.scan(root,
+                childCount = { it.childCount },
+                child = { node, index -> node.getChild(index) })
+            // Copy every acquired node first so the finally block recycles them
+            // even when the scan was truncated.
+            for (entry in scanned.entries) {
+                if (entry.value !== root) nodes.add(entry.value)
+                entry.parent?.let { parents[entry.value] = it }
             }
-            collect(root, 0)
+            // A truncated tree can hide a second Accept control; never guess.
+            if (!scanned.complete) return
             fun target(node: AccessibilityNodeInfo): Boolean = node.isVisibleToUser && node.isEnabled &&
-                AutoAcceptConfig.targetKeywords.any { word ->
+                (node.viewIdResourceName in AutoAcceptConfig.targetViewIds || AutoAcceptConfig.targetKeywords.any { word ->
                     word.equals(node.text?.toString()?.trim(), true) || word.equals(node.contentDescription?.toString()?.trim(), true)
-                }
-            val targets = nodes.filter { target(it) }
+                })
+            val targets = nodes.filter { target(it) }.mapNotNull { label ->
+                if (label.isClickable) label else parents[label]?.takeIf { it.isClickable && it.isEnabled && it.isVisibleToUser }
+            }.distinct()
             // More than one offer or Accept control is ambiguous; wait for manual selection.
             if (targets.size != 1) return
-            val label = targets.single()
-            val button = if (label.isClickable) label else parents[label]?.takeIf { it.isClickable && it.isEnabled && it.isVisibleToUser } ?: return
+            val button = targets.single()
             val container = parents[button] ?: return
             if (container == root || !container.isVisibleToUser || container.packageName?.toString() != pkg) return
             val cardNodes = nodes.filter { node ->

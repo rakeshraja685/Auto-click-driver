@@ -40,11 +40,11 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
 
   AppConfig? _config;
   bool _busy = false;
-  bool? _caseA;
-  bool? _caseB;
-  bool? _caseC;
-  bool? _caseD;
-  bool? _caseE;
+  SimulationResult? _caseA;
+  SimulationResult? _caseB;
+  SimulationResult? _caseC;
+  SimulationResult? _caseD;
+  SimulationResult? _caseE;
 
   @override
   void initState() {
@@ -86,9 +86,12 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     await _run(
       texts: const [
         'Accept',
-        '₹185 • 4.2 km',
-        'Pickup • 22 Park Street',
-        'Drop • Airport Terminal 2',
+        'Fare: INR 185',
+        'Pickup distance: 1 km',
+        'Trip distance: 4.2 km',
+        'Pickup: 22 Park Street',
+        'Destination: Airport Terminal 2',
+        'Job type: Ride',
       ],
       packageName: widget.packageName,
       apply: (value) => _caseA = value,
@@ -111,8 +114,10 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     await _run(
       texts: const [
         'Accept',
-        '₹240 • 6.1 km',
-        'Pickup • 5th Avenue',
+        'Fare: INR 240',
+        'Pickup distance: 1 km',
+        'Trip distance: 6.1 km',
+        'Pickup: 5th Avenue',
       ],
       packageName: 'com.google.android.youtube',
       apply: (value) => _caseC = value,
@@ -123,9 +128,12 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     await _run(
       texts: const [
         'Accept',
-        '₹120 • 3.1 km',
-        'Pickup • 4th Cross',
-        'Drop • Market Road',
+        'Fare: INR 120',
+        'Pickup distance: 0.5 km',
+        'Trip distance: 3.1 km',
+        'Pickup: 4th Cross',
+        'Destination: Market Road',
+        'Job type: Ride',
       ],
       packageName: widget.packageName,
       apply: (value) => _caseD = value,
@@ -136,9 +144,12 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     await _run(
       texts: const [
         'Accept',
-        '₹500 • 9.4 km',
-        'Pickup • Central Station',
-        'Drop • Airport Terminal 1',
+        'Fare: INR 500',
+        'Pickup distance: 3 km',
+        'Trip distance: 9.4 km',
+        'Pickup: Central Station',
+        'Destination: Airport Terminal 1',
+        'Job type: Ride',
       ],
       packageName: widget.packageName,
       apply: (value) => _caseE = value,
@@ -156,19 +167,27 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
   Future<void> _run({
     required List<String> texts,
     required String packageName,
-    required void Function(bool value) apply,
+    required void Function(SimulationResult? value) apply,
   }) async {
     if (_busy) return;
-    setState(() => _busy = true);
-    final clicked = await _bridge.simulatePopup(
-      packageName: packageName,
-      texts: texts,
-    );
-    if (!mounted) return;
     setState(() {
-      _busy = false;
-      apply(clicked);
+      _busy = true;
+      apply(null);
     });
+    try {
+      final config = await _bridge.loadConfig();
+      final result =
+          await _bridge.simulatePopup(packageName: packageName, texts: texts);
+      if (!mounted) return;
+      setState(() {
+        _config = config;
+        apply(result);
+      });
+    } catch (error) {
+      _error(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -178,8 +197,6 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     final guardOn = _config?.requireOrderContext ?? true;
     final minFare = _config?.minFare ?? 0;
     final fareOn = minFare > 0;
-    final caseDExpected = !fareOn || 120 >= minFare;
-    final caseEExpected = !fareOn || 500 >= minFare;
 
     final content = ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
@@ -235,9 +252,8 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
           number: 'Case A',
           title: s.t('Incoming ride card'),
           description: s.t(
-              'Allowed driver app + ₹185 • 4.2 km + exact "Accept" button. Expected: the engine would click.'),
+              'Pickup 1 km, trip 4.2 km. Evaluated against all active rules.'),
           preview: _ridePreview(),
-          expectedClick: true,
           result: _caseA,
           onRun: _runCaseA,
         ),
@@ -249,7 +265,6 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
           description: s.t(
               'Same driver app and an "Accept" button, but no ₹ / km / min / pickup / drop on screen. Expected: blocked.'),
           preview: _termsPreview(),
-          expectedClick: false,
           result: _caseB,
           onRun: _runCaseB,
         ),
@@ -261,7 +276,6 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
           description: s.t(
               'Order text from a non-selected package. Expected: blocked by the app isolation layer.'),
           preview: _notificationPreview(),
-          expectedClick: false,
           result: _caseC,
           onRun: _runCaseC,
         ),
@@ -270,18 +284,9 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
           theme,
           number: 'Case D',
           title: s.t('₹120 order vs minimum fare'),
-          description: fareOn
-              ? s.t(
-                  'Allowed app with a {fare} order and your {min} minimum. Expected: {result}.',
-                  {
-                      'fare': '₹120',
-                      'min': '₹${_formatFare(minFare)}',
-                      'result': s.t(caseDExpected ? 'would click' : 'blocked'),
-                    })
-              : s.t(
-                  'Fare filter is off, so any price is accepted. Expected: would click.'),
+          description: s.t(
+              'Pickup 0.5 km, trip 3.1 km. Evaluated against all active rules.'),
           preview: _farePreview('₹120', '3.1 km'),
-          expectedClick: caseDExpected,
           result: _caseD,
           onRun: _runCaseD,
         ),
@@ -290,18 +295,9 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
           theme,
           number: 'Case E',
           title: s.t('₹500 order vs minimum fare'),
-          description: fareOn
-              ? s.t(
-                  'Allowed app with a {fare} order and your {min} minimum. Expected: {result}.',
-                  {
-                      'fare': '₹500',
-                      'min': '₹${_formatFare(minFare)}',
-                      'result': s.t(caseEExpected ? 'would click' : 'blocked'),
-                    })
-              : s.t(
-                  'Fare filter is off, so any price is accepted. Expected: would click.'),
+          description: s.t(
+              'Pickup 3 km, trip 9.4 km. Evaluated against all active rules.'),
           preview: _farePreview('₹500', '9.4 km'),
-          expectedClick: caseEExpected,
           result: _caseE,
           onRun: _runCaseE,
         ),
@@ -496,8 +492,7 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     required String title,
     required String description,
     required Widget preview,
-    required bool expectedClick,
-    required bool? result,
+    required SimulationResult? result,
     required Future<void> Function() onRun,
   }) {
     final scheme = theme.colorScheme;
@@ -522,7 +517,7 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
                 ),
               ),
               const Spacer(),
-              _resultPill(theme, result, expectedClick),
+              Flexible(child: _resultPill(theme, result)),
             ],
           ),
           const SizedBox(height: 4),
@@ -536,6 +531,7 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
           ),
           const SizedBox(height: 12),
           preview,
+          if (result != null) Text(result.reason),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -554,7 +550,7 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
     );
   }
 
-  Widget _resultPill(ThemeData theme, bool? result, bool expectedClick) {
+  Widget _resultPill(ThemeData theme, SimulationResult? result) {
     final s = AppStrings.of(context);
     if (result == null) {
       return Text(
@@ -567,11 +563,10 @@ class _TestSandboxScreenState extends State<TestSandboxScreen> {
       );
     }
 
-    final passed = result == expectedClick;
-    final color = passed ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
-    final label = passed
-        ? (result ? s.t('PASS · WOULD CLICK') : s.t('PASS · BLOCKED'))
-        : (result ? s.t('FAIL · CLICKED') : s.t('FAIL · BLOCKED'));
+    final color = result.eligible
+        ? const Color(0xFF22C55E)
+        : theme.colorScheme.onSurfaceVariant;
+    final label = s.t(result.eligible ? 'Rules pass' : 'Blocked by rules');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

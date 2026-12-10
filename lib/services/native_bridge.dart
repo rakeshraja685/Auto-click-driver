@@ -293,6 +293,13 @@ class AppConfig {
   }
 }
 
+/// Result of running one practice offer through the native rule engine.
+class SimulationResult {
+  const SimulationResult({required this.eligible, required this.reason});
+  final bool eligible;
+  final String reason;
+}
+
 /// Typed wrapper around the native Kotlin layer.
 ///
 /// All click dispatching, node-tree inspection and gesture dispatch happen
@@ -302,6 +309,11 @@ class NativeBridge {
       MethodChannel('com.autoclicker.driver/service');
   static const EventChannel _eventChannel =
       EventChannel('com.autoclicker.driver/events');
+  static final Stream<Map<String, dynamic>> _events = _eventChannel
+      .receiveBroadcastStream()
+      .map((event) => event is Map
+          ? event.map((key, value) => MapEntry(key.toString(), value))
+          : <String, dynamic>{});
 
   /// Live native events: `{type: status|counter, active, count, ...}`.
   ///
@@ -309,14 +321,7 @@ class NativeBridge {
   /// or the web preview build.
   Stream<Map<String, dynamic>> get events {
     if (kIsWeb) return const Stream<Map<String, dynamic>>.empty();
-    return _eventChannel.receiveBroadcastStream().map((event) {
-      if (event is Map) {
-        return event.map(
-          (key, value) => MapEntry(key.toString(), value),
-        );
-      }
-      return <String, dynamic>{};
-    });
+    return _events;
   }
 
   Future<PermissionStatus> checkPermissions({bool strict = false}) async {
@@ -393,8 +398,6 @@ class NativeBridge {
   Future<void> clearDecisionHistory() =>
       _channel.invokeMethod<void>('clearDecisionHistory');
 
-  /// Feeds a fake popup (package + visible texts) through the native
-  /// 3-layer validation pipeline. Returns true when a click would fire.
   Future<List<String>> getInstalledDriverPackages() async {
     try {
       final result = await _channel.invokeMethod<List<dynamic>>(
@@ -411,24 +414,27 @@ class NativeBridge {
     }
   }
 
-  Future<bool> simulatePopup({
+  Future<SimulationResult> simulatePopup({
     required String packageName,
     required List<String> texts,
   }) async {
-    try {
-      final result = await _channel.invokeMethod<bool>(
-        'simulatePopup',
-        <String, dynamic>{
-          'package': packageName,
-          'texts': texts,
-        },
-      );
-      return result ?? false;
-    } on PlatformException {
-      return false;
-    } on MissingPluginException {
-      return false;
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'simulatePopup',
+      <String, dynamic>{
+        'package': packageName,
+        'texts': texts,
+      },
+    );
+    if (result == null ||
+        result['eligible'] is! bool ||
+        result['reason'] is! String) {
+      throw PlatformException(
+          code: 'missing_result',
+          message: 'Engine did not return a simulation result.');
     }
+    return SimulationResult(
+        eligible: result['eligible'] as bool,
+        reason: result['reason'] as String);
   }
 
   Future<void> _invokeVoid(String method) async {

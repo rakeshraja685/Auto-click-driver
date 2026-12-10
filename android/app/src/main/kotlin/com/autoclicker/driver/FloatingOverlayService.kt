@@ -22,6 +22,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 /**
  * Lightweight native floating pill.
@@ -43,6 +44,7 @@ class FloatingOverlayService : Service() {
     }
 
     private lateinit var rootView: LinearLayout
+    private lateinit var dragArea: LinearLayout
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var counterText: TextView
@@ -140,10 +142,12 @@ class FloatingOverlayService : Service() {
         toggleButton = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 13f
-            minHeight = dp(48)
-            minWidth = dp(48)
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(48)
+            )
             isClickable = true
             isFocusable = true
             setOnClickListener { togglePlayPause() }
@@ -153,22 +157,29 @@ class FloatingOverlayService : Service() {
             setTextColor(Color.WHITE)
             text = "\u2715"
             textSize = 14f
-            minHeight = dp(40)
-            minWidth = dp(40)
             gravity = Gravity.CENTER
+            // A fixed size keeps the close control visible and tappable even
+            // when the glyph has no width in the current font.
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             isClickable = true
             isFocusable = true
             contentDescription = "Close floating overlay"
             setOnClickListener { closeOverlay() }
         }
 
-        rootView.addView(statusDot)
-        rootView.addView(statusText)
-        rootView.addView(counterText)
+        dragArea = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(statusDot)
+            addView(statusText)
+            addView(counterText)
+            // Only the status area drags/docks; buttons keep their own taps.
+            setOnTouchListener { _, event -> handleDrag(event) }
+        }
+
+        rootView.addView(dragArea)
         rootView.addView(toggleButton)
         rootView.addView(closeButton)
-
-        rootView.setOnTouchListener { _, event -> handleDrag(event) }
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -246,7 +257,11 @@ class FloatingOverlayService : Service() {
 
     private fun togglePlayPause() {
         val next = !AutoAcceptConfig.isServiceActive
-        AutoAcceptConfig.setActive(this, next)
+        try {
+            AutoAcceptConfig.setActive(this, next)
+        } catch (error: Exception) {
+            Toast.makeText(this, error.message ?: "Could not change engine state", Toast.LENGTH_LONG).show()
+        }
         updateUi()
         emitStatus()
     }
@@ -256,11 +271,22 @@ class FloatingOverlayService : Service() {
      * never keep running without a visible control to stop them.
      */
     private fun closeOverlay() {
-        AutoAcceptConfig.setActive(this, false)
+        try {
+            AutoAcceptConfig.setActive(this, false)
+        } catch (error: Exception) {
+            // Keep the control visible: auto-accept may still be active, and
+            // hiding the overlay would leave the driver without a stop button.
+            AutoAcceptConfig.failure = error.message ?: "Could not stop engine"
+            AutoAcceptAccessibilityService.instance?.configurationChanged()
+            Toast.makeText(this, error.message ?: "Could not stop engine", Toast.LENGTH_LONG).show()
+            updateUi()
+            emitStatus()
+            return
+        }
         AutoAcceptEventBus.emit(
             mapOf(
                 "type" to "status",
-                "active" to false,
+                "active" to AutoAcceptConfig.isServiceActive,
                 "count" to AutoAcceptConfig.acceptedCount
             )
         )

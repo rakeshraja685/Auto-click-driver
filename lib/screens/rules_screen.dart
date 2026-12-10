@@ -48,7 +48,11 @@ class _RulesScreenState extends State<RulesScreen> {
 
   void _loadValues([Map<String, dynamic>? rules]) {
     final map = rules ??
-        (_scope.isEmpty ? _config.toMap() : _config.perAppRules[_scope] ?? {});
+        {
+          ..._config.toMap(),
+          ...?_config.profiles[_config.activeProfile],
+          if (_scope.isNotEmpty) ...?_config.perAppRules[_scope],
+        };
     for (final key in _values.keys) {
       _values[key]!.text =
           '${map[key] ?? (_numbers.containsKey(key) ? 0 : '')}';
@@ -91,7 +95,7 @@ class _RulesScreenState extends State<RulesScreen> {
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final item in {'pauseUntilMs': _pause, 'stopAtMs': _stop}.entries) {
       if (item.value.text.isNotEmpty) {
-        final minutes = int.parse(item.value.text);
+        final minutes = num.parse(item.value.text).toInt();
         map[item.key] = minutes == 0 ? 0 : now + minutes * 60000;
       }
     }
@@ -121,8 +125,9 @@ class _RulesScreenState extends State<RulesScreen> {
         _error = saved ? 'Saved' : 'Save failed. Changes were not applied.';
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'Save failed. Changes were not applied.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -154,6 +159,7 @@ class _RulesScreenState extends State<RulesScreen> {
                   'Zero disables a numeric rule. Missing required offer data causes a skip.')),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                  key: ValueKey(_scope),
                   initialValue: _scope,
                   decoration: InputDecoration(labelText: s.t('Rule scope')),
                   items: [
@@ -220,11 +226,12 @@ class _RulesScreenState extends State<RulesScreen> {
                                 await _persist(
                                     _config.copyWith(activeProfile: entry.key));
                                 if (mounted &&
-                                    _config.activeProfile == entry.key)
+                                    _config.activeProfile == entry.key) {
                                   setState(() {
                                     _scope = '';
-                                    _loadValues(entry.value);
+                                    _loadValues();
                                   });
+                                }
                               },
                         child: Text(s.t('Activate')))),
               SwitchListTile(

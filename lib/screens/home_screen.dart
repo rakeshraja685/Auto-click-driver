@@ -10,6 +10,7 @@ import '../services/native_bridge.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/add_package_dialog.dart';
+import '../widgets/banner_ad_widget.dart';
 import 'app_tour_screen.dart';
 import 'permission_setup_screen.dart';
 import 'test_sandbox_screen.dart';
@@ -399,6 +400,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Column(
           children: [
             _topBar(theme),
+            const BannerAdWidget(),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -713,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 : s.t(_engineError!)),
             Text(
                 '${s.t('Attempts')}: ${_config.attemptedCount} ? ${s.t('Unknown')}: ${_config.unknownCount} ? ${s.t('Confirmed')}: $_acceptedCount'),
-            Wrap(spacing: 8, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
               TextButton(
                   onPressed: _bootstrap, child: Text(s.t('Retry connection'))),
               TextButton(
@@ -1251,14 +1253,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ------------------------------------------------------------------
 
   Widget _surfaceCard(ThemeData theme, {required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
-      child: child,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 

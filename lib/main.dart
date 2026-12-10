@@ -1,5 +1,6 @@
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations;
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_language.dart';
@@ -10,6 +11,8 @@ import 'theme/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Start the ads SDK in the background; it must never delay the driver UI.
+  MobileAds.instance.initialize();
   final themeController = ThemeController();
   await themeController.load();
   await LanguageController.instance.load();

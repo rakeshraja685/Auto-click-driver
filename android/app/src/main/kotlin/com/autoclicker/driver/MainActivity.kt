@@ -33,7 +33,11 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
         MethodChannel(messenger, METHOD_CHANNEL).setMethodCallHandler { call, result ->
-            handleMethodCall(call, result)
+            try {
+                handleMethodCall(call, result)
+            } catch (error: Exception) {
+                result.error("engine_error", error.message, null)
+            }
         }
 
         EventChannel(messenger, EVENT_CHANNEL).setStreamHandler(
@@ -109,8 +113,15 @@ class MainActivity : FlutterActivity() {
             "getConfig" -> result.success(currentConfig())
 
             "setMasterActive" -> {
-                val active = call.arguments as? Boolean ?: false
+                val active = call.arguments as? Boolean ?: error("active must be boolean")
                 setMasterActive(active)
+                result.success(currentConfig())
+            }
+
+            "getDecisionHistory" -> result.success(AutoAcceptConfig.getHistory())
+
+            "clearDecisionHistory" -> {
+                AutoAcceptConfig.clearHistory()
                 result.success(null)
             }
 
@@ -125,7 +136,8 @@ class MainActivity : FlutterActivity() {
                     ?.mapNotNull { it?.toString() }
                     ?: emptyList()
                 AutoAcceptConfig.load(applicationContext)
-                result.success(PopupSimulator.evaluate(packageName, texts))
+                val decision = PopupSimulator.evaluate(packageName, texts)
+                result.success(mapOf("eligible" to decision.eligible, "reason" to decision.reason))
             }
 
             else -> result.notImplemented()
@@ -265,51 +277,26 @@ class MainActivity : FlutterActivity() {
     // ------------------------------------------------------------------
 
     private fun saveConfig(args: Map<*, *>?) {
-        if (args == null) return
-        val packages = (args["packages"] as? List<*>)?.mapNotNull { it?.toString() }
-            ?: emptyList()
-        val keywords = (args["keywords"] as? List<*>)?.mapNotNull { it?.toString() }
-            ?: AutoAcceptConfig.DEFAULT_KEYWORDS
-        val viewIds = (args["viewIds"] as? List<*>)?.mapNotNull { it?.toString() }
-            ?: emptyList()
-        val requireOrderContext = args["requireOrderContext"] as? Boolean ?: true
-        val minDelayMs = (args["minDelayMs"] as? Number)?.toLong() ?: 0L
-        val maxDelayMs = (args["maxDelayMs"] as? Number)?.toLong() ?: 0L
-        val minFare = (args["minFare"] as? Number)?.toDouble() ?: 0.0
-
-        AutoAcceptConfig.save(
-            applicationContext,
-            packages,
-            keywords,
-            viewIds,
-            requireOrderContext,
-            minDelayMs,
-            maxDelayMs,
-            minFare
-        )
+        require(args != null) { "Configuration must be a map" }
+        AutoAcceptConfig.save(applicationContext, args)
     }
 
-    private fun currentConfig(): Map<String, Any> = mapOf(
-        "packages" to AutoAcceptConfig.allowedPackages.toList(),
-        "keywords" to AutoAcceptConfig.targetKeywords,
-        "viewIds" to AutoAcceptConfig.targetViewIds,
-        "requireOrderContext" to AutoAcceptConfig.requireOrderContext,
-        "minDelayMs" to AutoAcceptConfig.minDelayMs,
-        "maxDelayMs" to AutoAcceptConfig.maxDelayMs,
-        "minFare" to AutoAcceptConfig.minFare,
-        "active" to AutoAcceptConfig.isServiceActive,
-        "count" to AutoAcceptConfig.acceptedCount,
-        "configured" to AutoAcceptConfig.isConfigured
-    )
+    private fun currentConfig(): Map<String, Any?> = AutoAcceptConfig.snapshot()
 
     private fun setMasterActive(active: Boolean) {
+        require(!active || Settings.canDrawOverlays(this)) { "Overlay permission required" }
         AutoAcceptConfig.setActive(applicationContext, active)
-        if (active) {
-            if (Settings.canDrawOverlays(this)) {
-                startOverlayService()
+        try {
+            if (active) startOverlayService() else stopOverlayService()
+        } catch (error: Exception) {
+            // Rollback must not mask the original failure; report the leftover
+            // state instead of silently keeping auto-accept active.
+            try {
+                AutoAcceptConfig.setActive(applicationContext, false)
+            } catch (_: Exception) {
+                AutoAcceptConfig.failure = "Could not roll back engine state after overlay failure"
             }
-        } else {
-            stopOverlayService()
+            throw error
         }
         emitState()
     }
@@ -335,19 +322,6 @@ class MainActivity : FlutterActivity() {
     // ------------------------------------------------------------------
 
     private fun emitState() {
-        AutoAcceptEventBus.emit(
-            mapOf(
-                "type" to "status",
-                "active" to AutoAcceptConfig.isServiceActive,
-                "count" to AutoAcceptConfig.acceptedCount,
-                "packages" to AutoAcceptConfig.allowedPackages.toList(),
-                "keywords" to AutoAcceptConfig.targetKeywords,
-                "viewIds" to AutoAcceptConfig.targetViewIds,
-                "requireOrderContext" to AutoAcceptConfig.requireOrderContext,
-                "minDelayMs" to AutoAcceptConfig.minDelayMs,
-                "maxDelayMs" to AutoAcceptConfig.maxDelayMs,
-                "minFare" to AutoAcceptConfig.minFare
-            )
-        )
+        AutoAcceptConfig.emitStatus()
     }
 }

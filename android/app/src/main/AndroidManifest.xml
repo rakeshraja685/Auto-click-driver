@@ -65,6 +65,12 @@
                 android:value="Keeps the driver auto-accept control overlay and order counter running while the driver is online." />
         </service>
 
+        <!-- Google Mobile Ads app ID. This is Google's public sample ID so
+             test ads work; replace it with the real AdMob app ID before release. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

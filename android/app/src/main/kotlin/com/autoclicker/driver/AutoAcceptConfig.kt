@@ -206,9 +206,13 @@ object AutoAcceptEventBus {
 }
 
 object PopupSimulator {
-    fun evaluate(packageName: String?, texts: List<String>): Boolean {
-        if (packageName !in AutoAcceptConfig.allowedPackages) return false
-        if (texts.none { text -> AutoAcceptConfig.targetKeywords.any { it.equals(text.trim(), true) } }) return false
-        return OfferRules.evaluate(OfferParser.parse(packageName!!, texts), AutoAcceptConfig.rules(packageName)).eligible
+    fun evaluate(packageName: String?, texts: List<String>): OfferDecision {
+        if (packageName !in AutoAcceptConfig.allowedPackages) return OfferDecision(false, "App is not selected")
+        if (texts.none { text -> AutoAcceptConfig.targetKeywords.any { it.equals(text.trim(), true) } })
+            return OfferDecision(false, "No matching accept button")
+        val offer = OfferParser.parse(packageName!!, texts)
+        if (offer.fare == null || (offer.pickupKm == null && offer.tripKm == null && offer.pickup == null && offer.destination == null))
+            return OfferDecision(false, "Missing labelled fare or same-card offer context")
+        return OfferRules.evaluate(offer, AutoAcceptConfig.rules(packageName))
     }
 }

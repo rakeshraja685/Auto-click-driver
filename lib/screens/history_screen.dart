@@ -15,15 +15,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
   StreamSubscription<Map<String, dynamic>>? _subscription;
   String? _error;
   bool _busy = false;
+  bool _reloadPending = false;
   @override
   void initState() {
     super.initState();
     _load();
     _subscription = _bridge.events.listen((event) {
-      if (event['type'] == 'decision') _load();
+      if (event['type'] == 'decision') _load(queueIfBusy: true);
     }, onError: (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'History unavailable. Retry on Android.');
+      }
     });
   }
 
@@ -33,22 +35,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool clear = false}) async {
-    if (_busy) return;
+  Future<void> _load({bool clear = false, bool queueIfBusy = false}) async {
+    if (_busy) {
+      if (queueIfBusy) _reloadPending = true;
+      return;
+    }
     setState(() => _busy = true);
     try {
       if (clear) await _bridge.clearDecisionHistory();
       final rows = await _bridge.getDecisionHistory();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _rows = rows;
           _error = null;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'History unavailable. Retry on Android.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
+      if (_reloadPending && mounted) {
+        _reloadPending = false;
+        _load();
+      }
     }
   }
 
