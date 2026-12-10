@@ -1,0 +1,6 @@
+# Copy to key.properties locally. Never commit passwords or the keystore.
+# Use an absolute path with forward slashes, or a path relative to android/.
+storeFile=C:/private/autoclicker-release.jks
+storePassword=
+keyAlias=autoclicker
+keyPassword=

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Floating control pill drawn over driver maps. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Foreground service that keeps the pill alive while the driver works. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Battery optimisation exemption so Android does not freeze the engine. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:name="${applicationName}"
+        android:label="AutoClicker Driver"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            The accessibility engine. Package names are intentionally NOT declared
+            in the XML config: the user toggles driver apps from Flutter at runtime.
+            BIND_ACCESSIBILITY_SERVICE is a signature permission, so only the
+            Android system can bind to this service.
+        -->
+        <service
+            android:name=".AutoAcceptAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Native WindowManager overlay + foreground notification. -->
+        <service
+            android:name=".FloatingOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the driver auto-accept control overlay and order counter running while the driver is online." />
+        </service>
+
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+
+    <!--
+        Package visibility (Android 11+). Known driver apps are listed so the
+        app can resolve them; custom packages are still accepted at runtime
+        because the accessibility service does not need to resolve them.
+    -->
+    <queries>
+        <package android:name="com.ubercab.driver" />
+        <package android:name="com.olacabs.oladriver" />
+        <package android:name="com.rapido.rider" />
+        <package android:name="com.theporter.android.driverapp" />
+        <package android:name="in.swiggy.deliveryapp" />
+        <package android:name="com.application.zomato.delivery" />
+        <package android:name="com.zepto.rider" />
+        <package android:name="app.blinkit.onboarding" />
+        <package android:name="in.shadowfax.gandalf" />
+        <package android:name="global.dostavista.courier" />
+        <package android:name="runner.dunzo.com.dunzo_runner" />
+        <package android:name="com.bigbasket.dapp.activity" />
+
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
+</manifest>

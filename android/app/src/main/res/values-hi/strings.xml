@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoClicker Driver</string>
+    <string name="accessibility_service_description">आपके चुने ड्राइवर ऐप्स में ऑर्डर पॉपअप पढ़ता है और Accept बटन आपके लिए टैप करता है। कोई डेटा डिवाइस से बाहर नहीं जाता।</string>
+    <string name="overlay_channel_name">AutoClicker Driver</string>
+    <string name="overlay_notification_title">AutoClicker Driver चल रहा है</string>
+    <string name="overlay_notification_text">फ़्लोटिंग नियंत्रण सक्रिय है।</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoClicker Driver</string>
+    <string name="accessibility_service_description">நீங்கள் தேர்ந்தெடுக்கும் டிரைவர் ஆப்களில் ஆர்டர் பாப்அப்களைப் படித்து, ஏற்கும் பொத்தானை உங்களுக்காகத் தட்டும். எந்தத் தரவும் சாதனத்தை விட்டு வெளியேறாது.</string>
+    <string name="overlay_channel_name">AutoClicker Driver</string>
+    <string name="overlay_notification_title">AutoClicker Driver இயங்குகிறது</string>
+    <string name="overlay_notification_text">மிதக்கும் கட்டுப்பாடு செயலில் உள்ளது.</string>
+</resources>

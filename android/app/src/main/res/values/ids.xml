@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="overlayStatusDot" type="id"/>
+    <item name="overlayStatusText" type="id"/>
+    <item name="overlayCounter" type="id"/>
+    <item name="overlayToggle" type="id"/>
+</resources>
